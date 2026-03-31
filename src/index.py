@@ -121,9 +121,9 @@ async def handle_sol_balance(env, cors_headers):
             json.dumps({'balance': sol_balance, 'address': wallet_address}),
             {'headers': response_headers}
         )
-    except Exception:
+    except Exception as e:
         return Response.new(
-            json.dumps({'balance': None, 'error': 'Internal error'}),
+            json.dumps({'balance': None, 'error': str(e)}),
             {'status': 500, 'headers': response_headers}
         )
 
@@ -178,8 +178,8 @@ async def handle_token_supply(env, cors_headers):
             json.dumps({'supply': supply, 'mint': BACON_MINT_ADDRESS}),
             {'headers': response_headers}
         )
-    except Exception:
+    except Exception as e:
         return Response.new(
-            json.dumps({'supply': None, 'error': 'Internal error'}),
+            json.dumps({'supply': None, 'error': str(e)}),
             {'status': 500, 'headers': response_headers}
         )
