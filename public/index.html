@@ -91,24 +91,24 @@
                 </div>
 
                 <!-- Stats -->
-                <div class="mt-16 grid grid-cols-1 md:grid-cols-5 gap-8 max-w-5xl mx-auto">
+                <div class="mt-16 grid grid-cols-1 md:grid-cols-6 gap-6 max-w-6xl mx-auto">
                     <div class="text-center">
                         <div class="text-3xl font-bold text-blt-red mb-2">
-                            <i class="fab fa-bitcoin"></i> + <i class="fas fa-circle text-purple-500"></i>
+                            <i class="fab fa-bitcoin"></i>
                         </div>
-                        <p class="text-sm text-gray-600">Multi-Chain Support</p>
+                        <p class="text-sm text-gray-600">Bitcoin (Runes)</p>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-3xl font-bold text-blt-red mb-2">
+                            <i class="fas fa-circle text-purple-500"></i>
+                        </div>
+                        <p class="text-sm text-gray-600">Solana (SPL)</p>
                     </div>
                     <div class="text-center">
                         <div class="text-3xl font-bold text-blt-red mb-2">
                             <i class="fas fa-shield-alt"></i>
                         </div>
                         <p class="text-sm text-gray-600">Secure & Transparent</p>
-                    </div>
-                    <div class="text-center">
-                        <div class="text-3xl font-bold text-blt-red mb-2">
-                            <i class="fas fa-rocket"></i>
-                        </div>
-                        <p class="text-sm text-gray-600">Easy Integration</p>
                     </div>
                     <!-- SOL Wallet Balance -->
                     <div class="text-center">
@@ -118,12 +118,19 @@
                         </div>
                         <p class="text-sm text-gray-600">Treasury SOL Balance</p>
                     </div>
-                    <!-- BACON Token Supply -->
+                    <!-- BACON Token Supply (Solana) -->
                     <div class="text-center">
                         <div class="text-3xl font-bold text-yellow-600 mb-2">
                             <span id="bacon-supply">…</span>
                         </div>
-                        <p class="text-sm text-gray-600">BACON Token Supply</p>
+                        <p class="text-sm text-gray-600">BACON Supply (Solana)</p>
+                    </div>
+                    <!-- BTC Runes BACON Balance -->
+                    <div class="text-center">
+                        <div class="text-3xl font-bold text-orange-600 mb-2">
+                            <span id="btc-bacon-balance">…</span>
+                        </div>
+                        <p class="text-sm text-gray-600">BACON (Bitcoin Runes)</p>
                     </div>
                 </div>
                 <script>
@@ -157,6 +164,23 @@
                             })
                             .catch(function () {
                                 supplyEl.textContent = 'N/A';
+                            });
+
+                        var btcEl = document.getElementById('btc-bacon-balance');
+                        fetch('/api/btc-balance')
+                            .then(function (r) { return r.json(); })
+                            .then(function (data) {
+                                if (data.balance !== null && data.balance !== undefined) {
+                                    // Format with commas
+                                    var parts = String(data.balance).split('.');
+                                    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                                    btcEl.textContent = parts.join('.');
+                                } else {
+                                    btcEl.textContent = 'N/A';
+                                }
+                            })
+                            .catch(function () {
+                                btcEl.textContent = 'N/A';
                             });
                     })();
                 </script>

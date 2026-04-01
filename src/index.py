@@ -10,6 +10,12 @@ BACON_MINT_ADDRESS = "mntjJdXMvLkALMnyYFsdvxUnFXjLzLPpiNQwQSC58BL"
 # Default public Solana RPC URL; override via SOLANA_RPC_URL environment variable
 DEFAULT_SOLANA_RPC_URL = "https://api.mainnet-beta.solana.com"
 
+# BACON Runes ticker on Bitcoin
+BACON_RUNE_TICKER = "BLT•BACON•TOKENS"
+
+# Hiro Ordinals API base URL for querying rune balances
+HIRO_RUNES_API = "https://api.hiro.so/runes/v1/addresses"
+
 
 async def on_fetch(request, env):
     """Main request handler"""
@@ -38,7 +44,7 @@ async def on_fetch(request, env):
             }
         })
 
-    if path in ('/api/sol-balance', '/api/token-supply'):
+    if path in ('/api/sol-balance', '/api/token-supply', '/api/btc-balance'):
         # API routes only accept GET
         if request.method != 'GET':
             return Response.new(
@@ -55,7 +61,12 @@ async def on_fetch(request, env):
             return await handle_sol_balance(env, cors_headers)
 
         # Return the BACON token total supply using Solana's public JSON-RPC API
-        return await handle_token_supply(env, cors_headers)
+        if path == '/api/token-supply':
+            return await handle_token_supply(env, cors_headers)
+
+        # Return the Bitcoin (Runes) BACON balance
+        if path == '/api/btc-balance':
+            return await handle_btc_balance(env, cors_headers)
 
     # All other routes (including /index.html and other static files)
     # are handled by Cloudflare's static asset serving
@@ -181,5 +192,72 @@ async def handle_token_supply(env, cors_headers):
     except Exception:
         return Response.new(
             json.dumps({'supply': None, 'error': 'Internal error'}),
+            {'status': 500, 'headers': response_headers}
+        )
+
+
+async def handle_btc_balance(env, cors_headers):
+    """Fetch and return the Bitcoin (Runes) BACON token balance for the treasury address."""
+    btc_address = getattr(env, 'BITCOIN_WALLET_ADDRESS', None)
+
+    response_headers = {
+        **cors_headers,
+        'Content-Type': 'application/json',
+        'Cache-Control': 'public, max-age=30',
+    }
+
+    if not btc_address:
+        return Response.new(
+            json.dumps({'balance': None, 'error': 'BITCOIN_WALLET_ADDRESS not configured'}),
+            {'status': 500, 'headers': response_headers}
+        )
+
+    try:
+        # Query rune balances for the address via Hiro Ordinals API
+        api_url = '{}/{}/balances'.format(HIRO_RUNES_API, btc_address)
+
+        api_response = await fetch(
+            api_url,
+            Object.fromEntries([
+                ['method', 'GET'],
+                ['headers', Object.fromEntries([
+                    ['Accept', 'application/json'],
+                ])],
+            ])
+        )
+
+        if not api_response.ok:
+            return Response.new(
+                json.dumps({'balance': None, 'error': 'Runes API error: HTTP {}'.format(api_response.status)}),
+                {'status': 502, 'headers': response_headers}
+            )
+
+        api_data = await api_response.json()
+
+        # api_data.data is a list of rune balances; find BACON
+        data = getattr(api_data, 'data', None) or []
+        bacon_balance = None
+
+        for entry in data:
+            rune_name = getattr(entry, 'rune', '') or ''
+            if BACON_RUNE_TICKER.replace('•', '•').lower() in rune_name.lower() or 'bacon' in rune_name.lower():
+                # Entry has 'amount' as a string
+                amount = getattr(entry, 'amount', None)
+                if amount is not None:
+                    bacon_balance = str(amount)
+                break
+
+        return Response.new(
+            json.dumps({
+                'balance': bacon_balance,
+                'ticker': BACON_RUNE_TICKER,
+                'address': btc_address,
+                'chain': 'bitcoin',
+            }),
+            {'headers': response_headers}
+        )
+    except Exception:
+        return Response.new(
+            json.dumps({'balance': None, 'error': 'Internal error'}),
             {'status': 500, 'headers': response_headers}
         )
